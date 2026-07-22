@@ -22,21 +22,29 @@ export TORCH_HOME="$AFFBENCH_CACHE/torch"
 export XDG_CACHE_HOME="$AFFBENCH_CACHE"
 export MPLCONFIGDIR="$AFFBENCH_CACHE/mpl"
 
-# Boltz-2 weights (~6 GB) already live in ~/.boltz; reuse them rather than
-# re-downloading, but fall back to the group cache if that ever disappears.
-if [ -f "$HOME/.boltz/boltz2_aff.ckpt" ]; then
-    export BOLTZ_CACHE="$HOME/.boltz"
-else
-    export BOLTZ_CACHE="$AFFBENCH_CACHE/boltz"
-fi
+# Boltz-2 weights + CCD (~6 GB), copied off $HOME.
+#
+# Two reasons this must not point at ~/.boltz. The obvious one is quota. The
+# subtler one is a re-download loop: download_boltz2() tests `mols.tar` before
+# `mols/`, so once the tarball is cleaned up after extraction it re-fetches the
+# 1.8 GB CCD on every invocation -- which then fails on a full $HOME and takes
+# the whole job with it. The group copy keeps an empty `mols.tar` as a sentinel
+# so that check short-circuits.
+export BOLTZ_CACHE="$AFFBENCH_CACHE/boltz"
 
 # Never let anything spill into /tmp (forbidden on TSUBAME4) or $HOME.
 export TMPDIR="${T4TMPDIR:-$AFFBENCH_CACHE/tmp}"
 
 # Per-model interpreters. Each model has mutually incompatible deps, so they
 # live in separate venvs and are invoked by absolute path.
-export BOLTZ_PY="/gs/bs/tga-ohuelab/sakano/git/boltz/.venv/bin/python"
-export BOLTZ_BIN="/gs/bs/tga-ohuelab/sakano/git/boltz/.venv/bin/boltz"
+# Boltz-2 runs from a dedicated env installed as boltz[cuda], not from the
+# checkout's own .venv. That .venv lacks cuequivariance_torch, so Boltz-2 would
+# fall back to non-kernel triangular attention while Boltzina and Nesso-1 both
+# have cuEquivariance available -- which would bias the speed comparison against
+# Boltz-2. Building a separate env also avoids mutating a checkout used
+# elsewhere.
+export BOLTZ_PY="$AFFBENCH_ROOT/envs/boltz2/bin/python"
+export BOLTZ_BIN="$AFFBENCH_ROOT/envs/boltz2/bin/boltz"
 export BOLTZINA_PY="/gs/bs/tga-ohuelab/sakano/git/boltzina_repos_v2/.venv/bin/python"
 export BOLTZINA_BIN="/gs/bs/tga-ohuelab/sakano/git/boltzina_repos_v2/.venv/bin/boltzina"
 export NESSO_PY="$AFFBENCH_ROOT/envs/nesso/bin/python"

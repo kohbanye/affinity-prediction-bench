@@ -38,10 +38,22 @@ head-to-head.
 | 588689 | Dengue-2 NS5 MTase | 3EVG (SAH site) | 275 |
 | 588549 | *M. tuberculosis* FadD28 | most potent MF-PCBA binder | 580 |
 
+Two caveats, both inherited from following the published setup:
+
 ⚠️ `6UE6` is the NSD2 **PWWP1 reader domain**, whereas AID 743445 assays the
 catalytic SET-domain methyltransferase activity. This is Boltzina's published
 choice (their Table 1) and we follow it for comparability, but predictions for
 this assay are scored against a site the assay does not directly measure.
+
+⚠️ For the two assays with no suitable PDB complex the reference ligand is, per
+the protocol, the most potent confirmed MF-PCBA binder. For AID 504329 that
+resolves to **biotin** (DR = 6.70) — almost certainly an assay artifact rather
+than a genuine NS1A ligand. The grid for that assay therefore rests on a
+questionable pose. Boltzina's protocol makes the same choice; we flag it rather
+than silently substituting our own.
+
+Grid centres were checked to sit in real pockets: each has 89–184 protein atoms
+within 10 Å of the predicted holo ligand's centroid.
 
 ### Test-set construction
 

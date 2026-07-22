@@ -142,12 +142,15 @@ def prepare_one(
         if rc != 0 or not done.exists():
             raise RuntimeError(f"AID {aid}: boltz predict failed (rc={rc}); see {log}")
 
-    # 3. persist MSA + holo structure next to the target definition
-    msa_src = work / "msa" / f"{aid}_0.csv"
+    # 3. persist MSA + holo structure next to the target definition.
+    #    The server-generated MSA lands inside boltz_results_<stem>/msa/, not in
+    #    the --out_dir root.
+    msa_dir = results / "msa"
+    msa_src = msa_dir / f"{aid}_0.csv"
     if not msa_src.exists():
-        cands = sorted((work / "msa").glob(f"{aid}*.csv")) if (work / "msa").is_dir() else []
+        cands = sorted(msa_dir.glob(f"{aid}*.csv")) if msa_dir.is_dir() else []
         if not cands:
-            raise RuntimeError(f"AID {aid}: no MSA produced under {work / 'msa'}")
+            raise RuntimeError(f"AID {aid}: no MSA produced under {msa_dir}")
         msa_src = cands[0]
     msa_dst = tdir / "msa.csv"
     shutil.copyfile(msa_src, msa_dst)
