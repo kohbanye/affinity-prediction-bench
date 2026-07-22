@@ -63,22 +63,44 @@ PAINS implementation. Our choices, and why:
 | Inactive | everything else in the primary screen | — |
 | `Inconclusive` | treated as inactive | not "labeled as active" |
 | PAINS | RDKit `FilterCatalog` PAINS_A+B+C | the standard implementation |
-| Order | PAINS → sample 50,000 → dedup | Boltzina's fully-specified ordering |
+| Order | PAINS → dedup → keep all actives, sample inactives to 50,000 | see below |
 | Dedup | canonical SMILES, actives kept preferentially | Boltz-2 omits this; without it duplicates leak |
 | Seed | 42 | — |
 
-### ⚠️ The active-definition discrepancy
+### The sampling rule, recovered exactly
 
-Boltzina reports Boltz-2 mean AP = **0.084**; Boltz-2's own per-assay APs average
-**0.0297** over the same 8 assays. Our reconstruction reproduces the *cause*: for
-AID 743445 the strict rule yields 58 actives per 50k (0.12%) where Boltzina's
-Table 1 has 144 (0.29%). AP scales with base rate, and 0.29/0.12 ≈ 2.5 closely
-tracks 0.084/0.0297 ≈ 2.8.
+Boltz-2 says only "each assay is randomly downsampled to 50,000 protein–ligand
+complexes", which reads as class-agnostic. It is not what the published
+reconstruction did, and the difference is large.
 
-We therefore keep the strict, Boltz-2-literal definition and **always report
-per-assay hit rates next to AP**. For validation we lean on **AUROC**, which is
-base-rate independent and published per assay by Boltz-2 (Figure 13) — making it
-the one number that is directly comparable across reconstructions.
+Applying the strict active definition, then PAINS, then keeping **every**
+surviving active and sampling only inactives to fill the 50,000 quota reproduces
+Boltzina's Table 1 active counts **exactly, for all eight assays**:
+
+| AID | DR-confirmed actives | of which PAINS | survive | Boltzina Table 1 |
+|---|---|---|---|---|
+| 743445 | 346 | 202 | **144** | 144 |
+| 485317 | 1348 | 372 | **976** | 976 |
+| 2097 | 565 | 43 | **522** | 522 |
+| 493091 | 908 | 126 | **782** | 782 |
+| 2650 | 704 | 92 | **612** | 612 |
+| 504329 | 901 | 435 | **466** | 466 |
+| 588689 | 973 | 487 | **486** | 486 |
+| 588549 | 222 | 63 | **159** | 159 |
+
+Two things fall out of this. First, PAINS removal is strongly class-dependent:
+it strips 12–48% of confirmed actives against ~5.5% of the library, because
+PAINS are by construction frequent hitters. Second, uniform downsampling would
+leave as few as 23 actives in an assay — too few for EF@0.5%, which scores only
+the top 250 compounds. Keeping all actives yields 4,147 actives across the
+benchmark instead of 681.
+
+This also explains the AP gap between the two papers (Boltzina reports Boltz-2
+AP 0.084 vs Boltz-2's own 0.0297): AP scales with base rate, and the two
+reconstructions differ in base rate by ~6×. We therefore **always report
+per-assay hit rates next to AP**, and treat **AUROC** — base-rate independent,
+and published per assay by Boltz-2 (Figure 13) — as the primary validation
+target.
 
 ### Metrics
 

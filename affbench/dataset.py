@@ -41,6 +41,8 @@ Boltz-2 paper names no column and no threshold.
 from __future__ import annotations
 
 import json
+import multiprocessing as mp
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -124,19 +126,49 @@ def load_labelled_pool(aid: str, root: Path) -> tuple[pd.DataFrame, dict]:
     return pool, prov
 
 
-def annotate_molecules(df: pd.DataFrame) -> pd.DataFrame:
-    """Add canonical SMILES, heavy-atom count, MW and a PAINS flag."""
-    cat = _pains_catalog()
-    canon, heavy, mw, pains = [], [], [], []
-    for smi in df["smiles"]:
-        m = Chem.MolFromSmiles(smi)
-        if m is None:
-            canon.append(None); heavy.append(np.nan); mw.append(np.nan); pains.append(True)
-            continue
-        canon.append(Chem.MolToSmiles(m))
-        heavy.append(m.GetNumHeavyAtoms())
-        mw.append(Descriptors.MolWt(m))
-        pains.append(cat.HasMatch(m))
+_WORKER_CATALOG: FilterCatalog | None = None
+
+
+def _annotate_one(smi: str) -> tuple[str | None, float, float, bool]:
+    """Canonical SMILES, heavy-atom count, MW and PAINS flag for one SMILES.
+
+    The FilterCatalog is built once per worker process: constructing it costs far
+    more than a single match, and it cannot be pickled across the fork boundary.
+    """
+    global _WORKER_CATALOG
+    if _WORKER_CATALOG is None:
+        _WORKER_CATALOG = _pains_catalog()
+    m = Chem.MolFromSmiles(smi)
+    if m is None:
+        # Unparseable molecules are dropped downstream; flagging them as PAINS
+        # is irrelevant since they never survive the dropna.
+        return None, float("nan"), float("nan"), True
+    return (
+        Chem.MolToSmiles(m),
+        float(m.GetNumHeavyAtoms()),
+        float(Descriptors.MolWt(m)),
+        bool(_WORKER_CATALOG.HasMatch(m)),
+    )
+
+
+def annotate_molecules(df: pd.DataFrame, *, processes: int | None = None) -> pd.DataFrame:
+    """Add canonical SMILES, heavy-atom count, MW and a PAINS flag.
+
+    PAINS screening matches ~480 substructure patterns per molecule, and the
+    protocol applies it to the *full* primary screen (~300k compounds per assay)
+    before downsampling, so this is the dominant cost of building the test set.
+    It parallelises cleanly across compounds.
+    """
+    smiles = df["smiles"].tolist()
+    n_proc = processes if processes is not None else max(1, (os.cpu_count() or 2) - 1)
+
+    if n_proc > 1 and len(smiles) > 5000:
+        with mp.Pool(n_proc) as pool:
+            results = pool.map(_annotate_one, smiles, chunksize=500)
+    else:
+        results = [_annotate_one(s) for s in smiles]
+
+    canon, heavy, mw, pains = zip(*results, strict=True)
     out = df.copy()
     out["canonical_smiles"] = canon
     out["heavy_atoms"] = heavy
@@ -151,28 +183,42 @@ def build_assay(
     *,
     target_size: int = TARGET_SIZE,
     seed: int = DEFAULT_SEED,
+    processes: int | None = None,
 ) -> AssayTestSet:
     """PAINS filter -> random sample to `target_size` -> deduplicate."""
     pool, prov = load_labelled_pool(aid, root)
-    pool = annotate_molecules(pool)
+    pool = annotate_molecules(pool, processes=processes)
     prov["n_parsed"] = len(pool)
 
-    # 1. PAINS removal
+    # 1. PAINS removal. Note this is far from class-neutral: PAINS are frequent
+    #    hitters, so 12-48% of confirmed actives are removed here against ~5.5%
+    #    of the pool overall.
     kept = pool.loc[~pool["is_pains"]].copy()
     prov["n_pains_removed"] = len(pool) - len(kept)
+    prov["n_pains_removed_active"] = int(pool["active"].sum() - kept["active"].sum())
     prov["n_after_pains"] = len(kept)
     prov["n_active_after_pains"] = int(kept["active"].sum())
 
-    # 2. Uniform random sample over both classes together, preserving base rate.
-    if len(kept) > target_size:
-        kept = kept.sample(n=target_size, random_state=seed)
-    prov["n_after_sample"] = len(kept)
-
-    # 3. Deduplicate on canonical SMILES, keeping actives preferentially so a
-    #    duplicated compound never loses its confirmed label.
+    # 2. Deduplicate on canonical SMILES, preferring actives so a duplicated
+    #    compound never loses its confirmed label.
     kept = kept.sort_values("active", ascending=False)
     kept = kept.drop_duplicates(subset="canonical_smiles", keep="first")
     prov["n_after_dedup"] = len(kept)
+
+    # 3. Keep *every* surviving active and sample only inactives to fill the
+    #    quota. Boltz-2 says merely "randomly downsampled to 50,000", which reads
+    #    as class-agnostic, but that is not what the published reconstruction
+    #    did: taking all PAINS-surviving actives reproduces Boltzina's Table 1
+    #    active counts exactly for all 8 assays (144/976/522/782/612/466/486/159).
+    #    It also matters statistically - uniform sampling leaves as few as 23
+    #    actives in an assay, which cannot support EF@0.5%.
+    act = kept.loc[kept["active"] == 1]
+    inact = kept.loc[kept["active"] == 0]
+    n_inact = max(0, target_size - len(act))
+    if len(inact) > n_inact:
+        inact = inact.sample(n=n_inact, random_state=seed)
+    kept = pd.concat([act, inact])
+    prov["n_after_sample"] = len(kept)
 
     kept = kept.sort_values("CID").reset_index(drop=True)
     kept["aid"] = aid
@@ -198,11 +244,12 @@ def build_all(
     *,
     target_size: int = TARGET_SIZE,
     seed: int = DEFAULT_SEED,
+    processes: int | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     out_dir.mkdir(parents=True, exist_ok=True)
     frames, provs = [], {}
     for aid in aids:
-        ts = build_assay(aid, root, target_size=target_size, seed=seed)
+        ts = build_assay(aid, root, target_size=target_size, seed=seed, processes=processes)
         ts.frame.to_parquet(out_dir / f"AID{aid}.parquet", index=False)
         frames.append(ts.frame)
         provs[aid] = ts.provenance
