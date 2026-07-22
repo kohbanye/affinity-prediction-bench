@@ -1,0 +1,53 @@
+[project]
+name = "affinity-prediction-bench"
+version = "0.1.0"
+description = "Benchmark of binding-affinity predictors (Boltz-2, Boltzina, Nesso-1) on the MF-PCBA screening test set, comparing hit-discovery accuracy and inference speed."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+# This env is the *harness + evaluator*: it never imports a prediction model.
+# Each model runs in its own (mutually incompatible) env and writes plain
+# Parquet shards; this env only builds the test set, launches jobs, and scores
+# the shards. That keeps `uv sync` light and lets evaluation run on a login node
+# while inference runs on GPU nodes.
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scipy>=1.13",
+    "tqdm>=4.67",
+    "pyyaml>=6.0",
+    "pyarrow>=18.0.0",
+    # Chemistry: PAINS filtering, canonical SMILES, heavy-atom counts
+    "rdkit>=2024.3.1",
+    "requests>=2.32",
+    # Metrics
+    "scikit-learn>=1.5",
+    # Notebook / figures
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "jupyter>=1.1",
+    "ipykernel>=6.29",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.6",
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["affbench*"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+target-version = "py310"
+extend-exclude = ["third_party"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/*.py" = ["B018", "B007", "E402", "F401"]

@@ -1,0 +1,25 @@
+# Environments and caches
+.venv/
+envs/
+__pycache__/
+*.egg-info/
+*.pyc
+.ipynb_checkpoints/
+
+# Vendored upstream repos (cloned by setup, not ours to track)
+third_party/
+
+# Data: regenerable from PubChem via scripts/retrieve_mfpcba.py, and large.
+# The provenance JSONs *are* tracked so the reconstruction stays auditable.
+data/mfpcba_raw/
+data/mfpcba_cache/
+data/testset/*.parquet
+data/targets/_work/
+data/targets/*/msa.csv
+data/targets/*/holo.cif
+data/targets/*/*.log
+
+# Model outputs: one Parquet per shard, thousands of files, GB-scale.
+results/
+logs/
+plans/
