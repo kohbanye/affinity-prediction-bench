@@ -35,11 +35,26 @@ ADAPTERS = {"boltz2": boltz2, "boltzina": boltzina, "nesso": nesso}
 
 
 def scratch_root() -> Path:
-    """Node-local scratch. Never /tmp (forbidden) and never $HOME (quota)."""
+    """Node-local scratch. Never /tmp (forbidden) and never $HOME (quota-limited).
+
+    T4TMPDIR is the node-local SSD wiped at job end and is what we want. TMPDIR is
+    also honoured, but the TSUBAME login profile conventionally sets it to
+    $HOME/tmpdir -- and $HOME is a tiny, shared, easily-filled quota. So any
+    candidate that resolves under $HOME is rejected and we fall back to a scratch
+    dir on the group filesystem, keeping every intermediate off $HOME regardless
+    of how the environment was set up.
+    """
+    home = Path(os.environ.get("HOME", "/home")).resolve()
     for var in ("T4TMPDIR", "TMPDIR"):
         v = os.environ.get(var)
-        if v and Path(v).is_dir():
-            return Path(v)
+        if not v:
+            continue
+        p = Path(v)
+        if not p.is_dir():
+            continue
+        if home in p.resolve().parents or p.resolve() == home:
+            continue  # under $HOME -> skip; the docstring promise is enforced here
+        return p
     fallback = Path(os.environ.get("AFFBENCH_CACHE", "/gs/bs/tga-ohuelab/sakano/cache/affbench")) / "tmp"
     fallback.mkdir(parents=True, exist_ok=True)
     return fallback
@@ -96,6 +111,14 @@ def main() -> int:
     except Exception as e:
         print(f"[fail] {e}", flush=True)
         raise
+    finally:
+        # Always remove the shard's scratch tree. On T4TMPDIR this is redundant
+        # (the node wipes it at job end), but on the group-FS fallback it is what
+        # stops abandoned intermediates from piling up inodes across thousands of
+        # shards. --keep-outputs opts out for debugging.
+        if not args.keep_outputs:
+            import shutil
+            shutil.rmtree(work, ignore_errors=True)
     wall = time.perf_counter() - t0
 
     # --- annotate + persist -------------------------------------------------

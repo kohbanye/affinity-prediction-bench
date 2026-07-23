@@ -83,12 +83,17 @@ def run(
 
     if csv.exists():
         res = pd.read_csv(csv)
+        # Boltzina's `ligand_name` is the full path to the prepared input PDB
+        # (".../input_pdbs/lig190.pdb"), not the bare record id. Recover the
+        # record id from the filename stem before joining back to CID -- mapping
+        # the raw path would miss every ligand, leaving df with NaN CIDs and
+        # making the "missing" padding below re-add all of them as duplicates.
+        res["record_id"] = res["ligand_name"].map(lambda p: Path(str(p)).stem)
         # One row per pose; keep the best-ranked pose per ligand (the paper
         # evaluates only Vina's top pose for the main comparison).
         if "docking_rank" in res.columns:
-            res = res.sort_values("docking_rank").drop_duplicates("ligand_name", keep="first")
-        res["CID"] = res["ligand_name"].map(mapping)
-        res = res.rename(columns={"ligand_name": "record_id"})
+            res = res.sort_values("docking_rank").drop_duplicates("record_id", keep="first")
+        res["CID"] = res["record_id"].map(mapping)
         keep = [
             c for c in [
                 "CID", "record_id", "docking_score",

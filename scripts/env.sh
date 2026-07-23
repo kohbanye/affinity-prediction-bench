@@ -50,3 +50,12 @@ export BOLTZINA_BIN="/gs/bs/tga-ohuelab/sakano/git/boltzina_repos_v2/.venv/bin/b
 export NESSO_PY="$AFFBENCH_ROOT/envs/nesso/bin/python"
 export NESSO_BIN="$AFFBENCH_ROOT/envs/nesso/bin/nesso"
 export AFFBENCH_PY="$AFFBENCH_ROOT/.venv/bin/python"
+
+# Boltzina docks a pose, then converts the pose+receptor PDB to mmCIF with RCSB
+# `maxit` before Boltz-2 scores it. maxit refuses to run without $RCSBROOT (it
+# locates its CCD/dictionary data relative to it), and Boltzina's runtime_env()
+# does not set it -- so every pose conversion fails with "Failed to create CIF
+# file" and the shard scores 0/N ligands despite docking succeeding. Point it at
+# the maxit install registered in ~/.boltzina/config.toml (its bin/ holds the
+# maxit binary; RCSBROOT is that dir's parent).
+export RCSBROOT="${RCSBROOT:-$HOME/.boltzina/maxit-v11.300-prod-src}"

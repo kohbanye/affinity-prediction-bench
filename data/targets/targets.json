@@ -84,7 +84,12 @@
       -4.2619169999999995,
       4.244954000000001
     ],
-    "n_msa_rows": 6627
+    "n_msa_rows": 6627,
+    "receptor_sanitize": {
+      "ok_first_try": true,
+      "trimmed": {},
+      "window": 8
+    }
   },
   "485317": {
     "aid": "485317",
@@ -140,7 +145,12 @@
       2.0309211320754716,
       -1.6416154716981133
     ],
-    "n_msa_rows": 8190
+    "n_msa_rows": 8190,
+    "receptor_sanitize": {
+      "ok_first_try": true,
+      "trimmed": {},
+      "window": 8
+    }
   },
   "2097": {
     "aid": "2097",
@@ -193,7 +203,20 @@
       7.715208064516129,
       -4.906044193548387
     ],
-    "n_msa_rows": 16384
+    "n_msa_rows": 16384,
+    "receptor_sanitize": {
+      "ok_first_try": false,
+      "trimmed": {
+        "A": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "window": 8,
+      "ok_after_trim": true
+    }
   },
   "493091": {
     "aid": "493091",
@@ -244,7 +267,12 @@
       -13.983948,
       -8.7442036
     ],
-    "n_msa_rows": 13025
+    "n_msa_rows": 13025,
+    "receptor_sanitize": {
+      "ok_first_try": true,
+      "trimmed": {},
+      "window": 8
+    }
   },
   "2650": {
     "aid": "2650",
@@ -294,7 +322,12 @@
       -10.743200416666667,
       5.658202499999999
     ],
-    "n_msa_rows": 14186
+    "n_msa_rows": 14186,
+    "receptor_sanitize": {
+      "ok_first_try": true,
+      "trimmed": {},
+      "window": 8
+    }
   },
   "504329": {
     "aid": "504329",
@@ -313,7 +346,12 @@
       -0.24199500000000007,
       2.023245625
     ],
-    "n_msa_rows": 279
+    "n_msa_rows": 279,
+    "receptor_sanitize": {
+      "ok_first_try": true,
+      "trimmed": {},
+      "window": 8
+    }
   },
   "588689": {
     "aid": "588689",
@@ -363,7 +401,12 @@
       1.8466873076923076,
       -6.851440384615385
     ],
-    "n_msa_rows": 1028
+    "n_msa_rows": 1028,
+    "receptor_sanitize": {
+      "ok_first_try": true,
+      "trimmed": {},
+      "window": 8
+    }
   },
   "588549": {
     "aid": "588549",
@@ -382,6 +425,11 @@
       -3.85345275862069,
       -2.892928620689655
     ],
-    "n_msa_rows": 10990
+    "n_msa_rows": 10990,
+    "receptor_sanitize": {
+      "ok_first_try": true,
+      "trimmed": {},
+      "window": 8
+    }
   }
 }
